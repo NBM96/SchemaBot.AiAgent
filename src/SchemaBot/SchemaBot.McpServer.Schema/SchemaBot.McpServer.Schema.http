@@ -1,0 +1,6 @@
+@SchemaBot.McpServer.Schema_HostAddress = http://localhost:5293
+
+GET {{SchemaBot.McpServer.Schema_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

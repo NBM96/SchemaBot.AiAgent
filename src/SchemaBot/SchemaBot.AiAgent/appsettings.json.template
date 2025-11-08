@@ -1,0 +1,19 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "MongoDB": {
+    "FieldNamingConvention": "CamelCase"
+  },
+
+  "ConnectionStrings": {
+    "SchemaDBConnection": "Host=localhost;Username=admin;Password=secret;Database=schema_db"
+  },
+  "AllowedHosts": "*",
+  "Mcp": {
+    "ApiKey": "REPLACE_ME_WITH_ENV_VALUE"
+  }
+}

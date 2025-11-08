@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CA2007;IDE1006;SKEXP0001;SKEXP0110;OPENAI001;SKEXP0070;SKEXP0110;SKEXP0020</NoWarn>
+    <UserSecretsId>3fc7474c-5f0d-485b-a3c8-41dff0db4e6c</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic.SDK" Version="5.8.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="9.0.1" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="9.10.2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.10" />
+
+    <!-- ✅ Aligne tout sur 1.45.0-preview -->
+    <PackageReference Include="Microsoft.SemanticKernel" Version="1.45.0-preview" />
+    <PackageReference Include="Microsoft.SemanticKernel.Connectors.Sqlite" Version="1.45.0-preview" />
+    <PackageReference Include="Microsoft.SemanticKernel.Connectors.Ollama" Version="1.45.0-preview" />
+
+    <PackageReference Include="ModelContextProtocol" Version="0.4.0-preview.3" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="0.4.0-preview.3" />
+    <PackageReference Include="Npgsql" Version="9.0.3" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="7.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SchemaBot.Settings.Api\SchemaBot.Settings.Api.csproj" />
+    <ProjectReference Include="..\SchemaBot.SettingService.Client\SchemaBot.SettingService.Client.csproj" />
+    <ProjectReference Include="..\SchemaBot.SettingService.Core\SchemaBot.SettingService.Core.csproj" />
+  </ItemGroup>
+
+
+</Project>
