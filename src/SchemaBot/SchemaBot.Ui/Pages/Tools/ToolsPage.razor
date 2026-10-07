@@ -1,0 +1,163 @@
+@page "/tools"
+@inject SchemaBot.SettingService.Client.IAiAgentApi AiAgentClient
+@inject ILogger<ToolsPage> Logger
+
+<PageTitle>Outils — SchemaBot</PageTitle>
+
+<section class="tools-page">
+    <header class="tools-header">
+        <div>
+            <span class="eyebrow">CAPACITÉS DE L'AGENT</span>
+            <h1>Outils disponibles</h1>
+            <p>Consultez en temps réel les services que SchemaBot peut utiliser.</p>
+        </div>
+        <button type="button" class="refresh-button" @onclick="LoadTools" disabled="@_isLoading">
+            <span aria-hidden="true">↻</span>
+            @(_isLoading ? "Vérification…" : "Actualiser")
+        </button>
+    </header>
+
+    <div class="tools-content" aria-live="polite">
+        @if (_isLoading && _servers.Count == 0)
+        {
+            <div class="tools-loading">
+                <span class="loading-ring"></span>
+                <p>Vérification des serveurs MCP…</p>
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="tools-error" role="alert">
+                <strong>Agent indisponible</strong>
+                <p>@_error</p>
+                <button type="button" @onclick="LoadTools">Réessayer</button>
+            </div>
+        }
+        else
+        {
+            <div class="tools-summary">
+                <div>
+                    <strong>@AvailableToolCount</strong>
+                    <span>outils utilisables</span>
+                </div>
+                <div>
+                    <strong>@UnavailableToolCount</strong>
+                    <span>outils indisponibles</span>
+                </div>
+                <div>
+                    <strong>@AvailableServerCount/@_servers.Count</strong>
+                    <span>serveurs connectés</span>
+                </div>
+            </div>
+
+            <div class="server-grid">
+                @foreach (var server in _servers)
+                {
+                    <article class="server-card @(server.Available ? "available" : "unavailable")">
+                        <header>
+                            <div class="server-icon" aria-hidden="true">@GetServerIcon(server.Name)</div>
+                            <div>
+                                <h2>@server.DisplayName</h2>
+                                <span class="server-address">@GetServerAddress(server.Name)</span>
+                            </div>
+                            <span class="availability-badge">
+                                <i></i>@(server.Available ? "Disponible" : "Indisponible")
+                            </span>
+                        </header>
+
+                        <div class="tool-list">
+                            @foreach (var tool in server.Tools)
+                            {
+                                var info = GetToolInfo(tool);
+                                <div class="tool-row">
+                                    <span class="tool-state" aria-hidden="true">@(server.Available ? "✓" : "×")</span>
+                                    <div>
+                                        <strong>@info.Title</strong>
+                                        <small>@info.Description</small>
+                                        <code>@tool</code>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        @if (!server.Available)
+                        {
+                            <p class="server-error">@server.Error</p>
+                        }
+                    </article>
+                }
+            </div>
+
+            <p class="last-check">Dernière vérification : @_lastChecked.ToString("HH:mm:ss")</p>
+        }
+    </div>
+</section>
+
+@code {
+    private List<ToolServerStatus> _servers = new();
+    private bool _isLoading;
+    private string? _error;
+    private DateTime _lastChecked;
+
+    private int AvailableToolCount => _servers.Where(server => server.Available).Sum(server => server.Tools.Count);
+    private int UnavailableToolCount => _servers.Where(server => !server.Available).Sum(server => server.Tools.Count);
+    private int AvailableServerCount => _servers.Count(server => server.Available);
+
+    protected override Task OnInitializedAsync() => LoadTools();
+
+    private async Task LoadTools()
+    {
+        _isLoading = true;
+        _error = null;
+        try
+        {
+            var response = await AiAgentClient.GetToolsStatusAsync();
+            if (response.IsSuccessStatusCode && response.Content is not null)
+            {
+                _servers = response.Content;
+                _lastChecked = DateTime.Now;
+            }
+            else
+            {
+                _error = "La liste des outils n'a pas pu être chargée.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unable to retrieve MCP tool status");
+            _error = "Impossible de joindre l'agent sur le port 5170.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string GetServerIcon(string server) => server switch
+    {
+        "schema" => "⌘",
+        "invoice" => "▤",
+        "document" => "▦",
+        _ => "◇"
+    };
+
+    private static string GetServerAddress(string server) => server switch
+    {
+        "schema" => "MCP · port 7001",
+        "invoice" => "MCP · port 7002",
+        "document" => "MCP · port 7003",
+        _ => "Serveur MCP"
+    };
+
+    private static ToolInfo GetToolInfo(string tool) => tool switch
+    {
+        "search_fragments" => new("Rechercher", "Recherche les informations les plus proches dans la mémoire."),
+        "upsert_fragment" => new("Enregistrer", "Ajoute ou met à jour une information indexée."),
+        "fetch_sheet" => new("Lire une feuille", "Récupère les valeurs d'une plage Google Sheets."),
+        "update_sheet" => new("Modifier une feuille", "Met à jour une cellule ou une plage Google Sheets."),
+        "set_expense_by_name_month" => new("Définir une dépense", "Met à jour une dépense pour un mois donné."),
+        _ => new(tool.Replace('_', ' '), "Outil fourni par le serveur MCP.")
+    };
+
+    private sealed record ToolInfo(string Title, string Description);
+}

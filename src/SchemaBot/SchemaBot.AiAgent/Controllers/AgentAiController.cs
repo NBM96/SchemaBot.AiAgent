@@ -10,11 +10,66 @@ namespace SchemaBot.AiAgent.Controllers
     public class AgentAiController : ControllerBase
     {
         private readonly IAgentAiService _agentService;
+        private readonly IDictionary<string, McpClientAdapter> _mcpClients;
 
-        public AgentAiController(IAgentAiService agentService)
+        public AgentAiController(
+            IAgentAiService agentService,
+            IDictionary<string, McpClientAdapter> mcpClients)
         {
             _agentService = agentService;
+            _mcpClients = mcpClients;
         }
+
+        [HttpGet("tools")]
+        public async Task<ActionResult<IReadOnlyList<ToolServerStatus>>> GetToolsStatus(
+            CancellationToken cancellationToken)
+        {
+            var displayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["schema"] = "Schémas API",
+                ["invoice"] = "Factures",
+                ["document"] = "Google Sheets"
+            };
+
+            var expectedTools = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["schema"] = new() { "search_fragments", "upsert_fragment" },
+                ["invoice"] = new() { "search_fragments", "upsert_fragment" },
+                ["document"] = new() { "fetch_sheet", "update_sheet", "set_expense_by_name_month" }
+            };
+
+            var checks = _mcpClients.Select(async entry =>
+            {
+                try
+                {
+                    var tools = await entry.Value.ListToolsAsync(cancellationToken)
+                        .WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
+
+                    return new ToolServerStatus
+                    {
+                        Name = entry.Key,
+                        DisplayName = displayNames.GetValueOrDefault(entry.Key, entry.Key),
+                        Available = true,
+                        Tools = tools.OrderBy(name => name).ToList()
+                    };
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    return new ToolServerStatus
+                    {
+                        Name = entry.Key,
+                        DisplayName = displayNames.GetValueOrDefault(entry.Key, entry.Key),
+                        Available = false,
+                        Tools = expectedTools.GetValueOrDefault(entry.Key, new List<string>()),
+                        Error = "Le serveur MCP ne répond pas."
+                    };
+                }
+            });
+
+            var statuses = await Task.WhenAll(checks);
+            return Ok(statuses.OrderBy(status => status.DisplayName));
+        }
+
         [HttpPost("process-user-text")]
         public async Task<ActionResult<object>> ProcessUserText([FromBody] string userText)
         {
