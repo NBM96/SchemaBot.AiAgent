@@ -1,0 +1,204 @@
+@page "/"
+@using System.Text.Json
+@inject SchemaBot.SettingService.Client.IAiAgentApi AiAgentClient
+@inject ILogger<ChatPage> Logger
+
+<PageTitle>Assistant — SchemaBot</PageTitle>
+
+<section class="chat-page">
+    <header class="chat-header">
+        <div>
+            <span class="eyebrow">ESPACE DE TRAVAIL</span>
+            <h1>Que voulez-vous accomplir ?</h1>
+            <p>Interrogez vos schémas, analysez vos factures ou mettez à jour vos documents.</p>
+        </div>
+        <div class="connection-pill"><span></span> Agent en ligne</div>
+    </header>
+
+    <div class="conversation" aria-live="polite" aria-label="Conversation avec SchemaBot">
+        @if (_messages.Count == 0)
+        {
+            <div class="welcome-state">
+                <div class="assistant-avatar large" aria-hidden="true">S</div>
+                <h2>Bonjour, je suis SchemaBot.</h2>
+                <p>Je transforme vos demandes en actions sur les services connectés.</p>
+
+                <div class="suggestion-grid">
+                    @foreach (var suggestion in Suggestions)
+                    {
+                        <button type="button" class="suggestion-card" @onclick="() => UseSuggestion(suggestion.Prompt)">
+                            <span class="suggestion-icon">@suggestion.Icon</span>
+                            <span>
+                                <strong>@suggestion.Title</strong>
+                                <small>@suggestion.Prompt</small>
+                            </span>
+                            <span class="arrow" aria-hidden="true">→</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="message-list">
+                @foreach (var message in _messages)
+                {
+                    <article class="message-row @(message.IsUser ? "user" : "assistant")">
+                        <div class="message-avatar" aria-hidden="true">@(message.IsUser ? "V" : "S")</div>
+                        <div class="message-content">
+                            <span class="message-author">@(message.IsUser ? "Vous" : "SchemaBot")</span>
+                            <div class="message-bubble">
+                                <p>@message.Text</p>
+                                @if (!string.IsNullOrWhiteSpace(message.Details))
+                                {
+                                    <details>
+                                        <summary>Voir les détails techniques</summary>
+                                        <pre>@message.Details</pre>
+                                    </details>
+                                }
+                            </div>
+                        </div>
+                    </article>
+                }
+
+                @if (_isSending)
+                {
+                    <article class="message-row assistant">
+                        <div class="message-avatar" aria-hidden="true">S</div>
+                        <div class="message-content">
+                            <span class="message-author">SchemaBot</span>
+                            <div class="message-bubble typing" aria-label="SchemaBot réfléchit">
+                                <i></i><i></i><i></i>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="composer-wrap">
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="composer-error" role="alert">@_error</div>
+        }
+        <div class="composer">
+            <textarea @bind="_draft" @bind:event="oninput"
+                      @onkeydown="HandleKeyDown"
+                      placeholder="Écrivez votre demande à SchemaBot…"
+                      aria-label="Votre message"
+                      rows="1"
+                      disabled="@_isSending"></textarea>
+            <button type="button" class="send-button" @onclick="SendMessage" disabled="@(!CanSend)" aria-label="Envoyer le message">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg>
+            </button>
+        </div>
+        <p class="composer-hint">Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne</p>
+    </div>
+</section>
+
+@code {
+    private readonly List<ChatMessage> _messages = new();
+    private string _draft = string.Empty;
+    private string? _error;
+    private bool _isSending;
+
+    private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_draft);
+
+    private static readonly Suggestion[] Suggestions =
+    {
+        new("⌕", "Explorer un schéma", "Quels endpoints sont disponibles pour les factures ?"),
+        new("∑", "Analyser les données", "Calcule le montant total des factures."),
+        new("↗", "Mettre à jour un document", "Mets à jour la cellule D16 de l'onglet Expenses à 5400.")
+    };
+
+    private void UseSuggestion(string prompt) => _draft = prompt;
+
+    private async Task HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter" && !args.ShiftKey && CanSend)
+        {
+            await SendMessage();
+        }
+    }
+
+    private async Task SendMessage()
+    {
+        if (!CanSend) return;
+
+        var text = _draft.Trim();
+        _draft = string.Empty;
+        _error = null;
+        _messages.Add(new ChatMessage(true, text));
+        _isSending = true;
+
+        try
+        {
+            var response = await AiAgentClient.ProcessUserTextAsync(text);
+            if (response.IsSuccessStatusCode)
+            {
+                var payload = response.Content;
+                _messages.Add(new ChatMessage(false, GetFriendlyResponse(payload),
+                    JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true })));
+            }
+            else
+            {
+                var detail = response.Error?.Content ?? "Le service n'a pas fourni de détail.";
+                _messages.Add(new ChatMessage(false, "Je n'ai pas pu traiter cette demande.", detail));
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unable to send the user message to the AI agent");
+            _error = "Impossible de joindre l'agent. Vérifiez que le service AI Agent est démarré sur le port 5170.";
+            _draft = text;
+        }
+        finally
+        {
+            _isSending = false;
+        }
+    }
+
+    private static string GetFriendlyResponse(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+            return "La demande a bien été traitée.";
+
+        var action = payload.TryGetProperty("action", out var actionNode) ? actionNode.GetString() : null;
+        return action switch
+        {
+            "mcp_call" => GetToolMessage(payload),
+            "mcp_error" => "L'action a été comprise, mais son exécution a échoué.",
+            "require_confirmation" => "Cette action peut modifier ou supprimer des données. Une confirmation est nécessaire avant de continuer.",
+            "upsert" => payload.TryGetProperty("ok", out var ok) && ok.GetBoolean()
+                ? "L'information a été enregistrée avec succès."
+                : "L'enregistrement n'a pas pu être confirmé.",
+            "search" => GetSearchMessage(payload),
+            "noop" => "Votre message est vide. Pouvez-vous préciser votre demande ?",
+            _ => "La demande a bien été traitée."
+        };
+    }
+
+    private static string GetToolMessage(JsonElement payload)
+    {
+        var tool = payload.TryGetProperty("executedTool", out var toolNode) ? toolNode.GetString() : null;
+        return string.IsNullOrWhiteSpace(tool)
+            ? "L'action a été exécutée avec succès."
+            : $"L'action « {tool.Replace('_', ' ')} » a été exécutée avec succès.";
+    }
+
+    private static string GetSearchMessage(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+            return "Je n'ai trouvé aucun résultat correspondant à votre demande.";
+
+        var first = results[0];
+        if (first.ValueKind == JsonValueKind.Object && first.TryGetProperty("text", out var text))
+            return text.GetString() ?? "J'ai trouvé un résultat correspondant.";
+
+        return $"J'ai trouvé {results.GetArrayLength()} résultat(s) correspondant(s).";
+    }
+
+    private sealed record ChatMessage(bool IsUser, string Text, string? Details = null);
+    private sealed record Suggestion(string Icon, string Title, string Prompt);
+}

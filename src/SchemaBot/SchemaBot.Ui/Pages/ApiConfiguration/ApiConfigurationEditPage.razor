@@ -1,4 +1,4 @@
-﻿@page "/"
+﻿@page "/configurations"
 @using Radzen
 @using Radzen.Blazor
 @using Refit
@@ -14,7 +14,7 @@
     <ChildContent>
         <div class="row mb-3">
             <div class="col-md-6">
-                <RadzenHeading Text="API Configurations" />
+        <RadzenHeading Text="Configurations API" />
             </div>
             <div class="col-md-6 text-right">
                 <RadzenButton Click="@(() => ShowEditForm(new ApiConfiguration()))"
@@ -121,7 +121,7 @@
 </RadzenStack>
 
 @code {
-    private RadzenDataGrid<ApiConfiguration> _grid;
+    private RadzenDataGrid<ApiConfiguration> _grid = default!;
     private List<ApiConfiguration> _configurations = new();
     private ApiConfiguration _currentConfig = new();
     private bool _isEditing;
@@ -146,7 +146,7 @@
             var response = await ApiClient.GetConfigurationsAsync();
             if (response.IsSuccessStatusCode)
             {
-                _configurations = response.Content;
+                _configurations = response.Content ?? new List<ApiConfiguration>();
             }
             else
             {

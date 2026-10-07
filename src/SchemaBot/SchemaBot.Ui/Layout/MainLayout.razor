@@ -1,5 +1,43 @@
 ﻿@inherits LayoutComponentBase
-@using static Microsoft.AspNetCore.Components.Web.RenderMode
 
-<RadzenComponents @rendermode="InteractiveAuto" />
-@Body
+<RadzenComponents />
+
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation principale">
+        <a class="brand" href="/" aria-label="SchemaBot - Accueil">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="img">
+                    <path d="M7 7.5 12 4l5 3.5v6L12 17l-5-3.5v-6Z" />
+                    <path d="M12 4v5m5-1.5-5 3-5-3M12 10.5V17" />
+                </svg>
+            </span>
+            <span>
+                <strong>SchemaBot</strong>
+                <small>AI Agent</small>
+            </span>
+        </a>
+
+        <nav class="main-nav">
+            <NavLink href="/" Match="NavLinkMatch.All">
+                <span class="nav-icon" aria-hidden="true">✦</span>
+                Assistant
+            </NavLink>
+            <NavLink href="/configurations">
+                <span class="nav-icon" aria-hidden="true">⌘</span>
+                Configurations
+            </NavLink>
+        </nav>
+
+        <div class="sidebar-status">
+            <span class="status-dot"></span>
+            <div>
+                <strong>Agent disponible</strong>
+                <small>Services MCP connectés</small>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        @Body
+    </main>
+</div>

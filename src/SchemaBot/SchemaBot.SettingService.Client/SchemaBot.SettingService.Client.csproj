@@ -14,14 +14,4 @@
 	<ItemGroup>
 		<ProjectReference Include="..\SchemaBot.SettingService.Core\SchemaBot.SettingService.Core.csproj" />
 	</ItemGroup>
-	<ItemGroup>
-	  <Reference Include="Microsoft.AspNetCore.Mvc.Abstractions">
-	    <HintPath>..\..\..\..\..\..\..\usr\local\share\dotnet\shared\Microsoft.AspNetCore.App\9.0.2\Microsoft.AspNetCore.Mvc.Abstractions.dll</HintPath>
-	  </Reference>
-	</ItemGroup>
-	<ItemGroup>
-	  <Reference Include="Microsoft.AspNetCore.Mvc.Abstractions">
-	    <HintPath>..\..\..\..\..\..\..\usr\local\share\dotnet\shared\Microsoft.AspNetCore.App\9.0.2\Microsoft.AspNetCore.Mvc.Abstractions.dll</HintPath>
-	  </Reference>
-	</ItemGroup>
 </Project>

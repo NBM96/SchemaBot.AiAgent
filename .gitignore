@@ -87,6 +87,8 @@ secrets.json
 
 # Blazor & Razor
 **/wwwroot/
+!src/SchemaBot/SchemaBot.Ui/wwwroot/
+!src/SchemaBot/SchemaBot.Ui/wwwroot/**
 **/node_modules/
 **/dist/
 **/coverage/
